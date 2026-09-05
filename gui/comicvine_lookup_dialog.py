@@ -21,7 +21,6 @@ epubredactor's Calibre-location prompt.
 from __future__ import annotations
 
 import os
-import re
 
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QIcon, QPixmap
@@ -51,26 +50,11 @@ from core.comicvine_lookup import (
     fetch_publisher,
     search_comicvine,
 )
+from core.filename_guess import guess_series_and_number
 from gui import app_settings
 
 BOOK_COL, COVER_COL, FOUND_COL, APPLY_COL = range(4)
 THUMB_SIZE = QSize(50, 70)
-
-# A loose "Series Name 12" / "Series Name #12" filename guess, used only
-# when a book has no Series set yet to search with -- good enough to
-# seed a search query, not meant to be a general-purpose comic filename
-# parser (the user can always search again after checking the result).
-_FILENAME_GUESS_RE = re.compile(r"^(.*?)[\s_.-]+#?0*(\d+)\s*$")
-
-
-def _guess_series_and_number(book: CbzBook) -> tuple[str, str]:
-    if book.metadata.series.strip():
-        return book.metadata.series.strip(), book.metadata.number.strip()
-    stem = os.path.splitext(os.path.basename(book.path))[0]
-    match = _FILENAME_GUESS_RE.match(stem.replace("_", " "))
-    if match:
-        return match.group(1).strip(" -_."), match.group(2)
-    return stem, ""
 
 
 class ComicVineLookupDialog(QDialog):
@@ -194,7 +178,7 @@ class ComicVineLookupDialog(QDialog):
 
             cb = QCheckBox()
             fields: dict = {}
-            series, number = _guess_series_and_number(book)
+            series, number = guess_series_and_number(book.path, book.metadata.series, book.metadata.number)
 
             try:
                 candidates = search_comicvine(self._api_key, series, number)
