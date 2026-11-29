@@ -1,5 +1,7 @@
 # The ƆBZ Redactor
 
+**Screenshots and downloads:** [erlbon.github.io/cbzredactor](https://erlbon.github.io/cbzredactor/)
+
 A PyQt6 desktop tool for viewing and editing the `ComicInfo.xml`
 metadata embedded in CBZ comic book archives -- title, series,
 credits, publisher, classification, and more. Saving metadata never
