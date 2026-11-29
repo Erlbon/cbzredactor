@@ -2,6 +2,10 @@
 
 **Screenshots and downloads:** [erlbon.github.io/cbzredactor](https://erlbon.github.io/cbzredactor/)
 
+**Download:** [latest release](https://github.com/Erlbon/cbzredactor/releases/latest) for Windows (installer, or one exe to run from anywhere) and Linux (x86_64).
+
+**Status:** released since 2026-09-06 and updated often; what changed in each release is in [CHANGELOG.md](CHANGELOG.md). The full test suite runs before every push.
+
 A PyQt6 desktop tool for viewing and editing the `ComicInfo.xml`
 metadata embedded in CBZ comic book archives -- title, series,
 credits, publisher, classification, and more. Saving metadata never
