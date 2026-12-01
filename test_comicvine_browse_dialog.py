@@ -32,9 +32,11 @@ def _gradient(rising: bool) -> bytes:
 RISING, FALLING = _gradient(True), _gradient(False)  # opposite hashes: two different covers
 
 VOLUMES = [
-    ComicVineVolume(volume_id="1", name="Batman", start_year="2016", issue_count=140, publisher="DC Comics",
+    # Both fit one page of issues (100), so selecting one fetches its whole list; the long-series path
+    # (only the file's number) has its own test.
+    ComicVineVolume(volume_id="1", name="Batman", start_year="2016", issue_count=40, publisher="DC Comics",
                     image_url="https://x/v1.png", detail_url="https://x/volume/1/"),
-    ComicVineVolume(volume_id="2", name="Batman", start_year="2011", issue_count=52, publisher="DC Comics",
+    ComicVineVolume(volume_id="2", name="Batman", start_year="2011", issue_count=9, publisher="DC Comics",
                     image_url="https://x/v2.png", detail_url="https://x/volume/2/"),
 ]
 ISSUES = {
@@ -98,6 +100,10 @@ def net(monkeypatch):
         calls["issues"].append(volume_id)
         return list(ISSUES[volume_id])
 
+    def fetch_issues_numbered(key, volume_id, number, fetch=None):
+        calls.setdefault("numbered", []).append((volume_id, number))
+        return [issue for issue in ISSUES[volume_id] if issue.number == number]
+
     def download_image(url, fetch=None):
         if url not in IMAGES:
             raise ComicVineLookupError("no image")
@@ -111,6 +117,7 @@ def net(monkeypatch):
     monkeypatch.setattr(dlg_mod, "SELECTION_DELAY_MS", 0)
     monkeypatch.setattr(dlg_mod, "search_volumes", search_volumes)
     monkeypatch.setattr(dlg_mod, "fetch_volume_issues", fetch_volume_issues)
+    monkeypatch.setattr(dlg_mod, "fetch_issues_numbered", fetch_issues_numbered)
     monkeypatch.setattr(dlg_mod, "download_image", download_image)
     monkeypatch.setattr(dlg_mod, "fetch_issue_details", issue_details)
     return calls
@@ -401,14 +408,42 @@ def test_a_one_shot_without_a_number_applies_straight_from_the_series_list(tmp_p
     assert dialog._selected_issue().issue_id == "701"  # and the issue list has it selected
 
 
+def test_a_long_series_fetches_only_the_files_issue_until_browse_issues(tmp_path, net, monkeypatch):
+    long = ComicVineVolume(volume_id="8", name="2000 AD", start_year="1977", issue_count=2510,
+                           publisher="Rebellion", image_url="https://x/v8.png", detail_url="https://x/volume/8/")
+    prog = ComicVineIssue(issue_id="802", number="2001", image_url="https://x/i802.png",
+                          detail_url="https://x/issue/802/")
+    numbered = []
+    monkeypatch.setattr(dlg_mod, "search_volumes", lambda key, series, fetch=None, max_results=100: [long])
+    monkeypatch.setitem(ISSUES, "8", [ComicVineIssue(issue_id="801", number="1"), prog])
+
+    def fetch_numbered(key, volume_id, number, fetch=None):
+        numbered.append((volume_id, number))
+        return [i for i in ISSUES[volume_id] if i.number == number]
+
+    monkeypatch.setattr(dlg_mod, "fetch_issues_numbered", fetch_numbered)
+    dialog = ComicVineBrowseDialog([_book(tmp_path, name="2000 AD 2001 (2016).cbz", series="2000 AD", number="2001")])
+    assert numbered == [("8", "2001")]
+    assert net["issues"] == []  # the 26-page list is not fetched just to look
+    assert dialog._series_issue is prog and dialog.use_btn.isEnabled()
+
+    dialog.number_edit.setText("9999")
+    dialog._render_volume()
+    assert "no issue numbered 9999" in dialog.info_label.text()
+    assert net["issues"] == []
+
+    dialog.browse_btn.click()  # the issue list does need them all
+    assert net["issues"] == ["8"]
+
+
 def test_the_series_and_issue_tables_sort_by_header_numerically(tmp_path, net):
     from PyQt6.QtCore import Qt
     dialog = ComicVineBrowseDialog([_book(tmp_path)])
     ranked = [dialog.volume_table.item(r, 2).text() for r in range(2)]
     dialog.volume_table.sortByColumn(2, Qt.SortOrder.AscendingOrder)
-    assert [dialog.volume_table.item(r, 2).text() for r in range(2)] == ["52", "140"]  # not "140" first
+    assert [dialog.volume_table.item(r, 2).text() for r in range(2)] == ["9", "40"]  # not "40" first
     dialog.volume_table.sortByColumn(2, Qt.SortOrder.DescendingOrder)
-    assert [dialog.volume_table.item(r, 2).text() for r in range(2)] == ["140", "52"]
+    assert [dialog.volume_table.item(r, 2).text() for r in range(2)] == ["40", "9"]
     # a new search goes back to the ranked order
     dialog.volume_table.sortByColumn(2, Qt.SortOrder.AscendingOrder)
     dialog._search_volumes()
