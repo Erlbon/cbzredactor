@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-01#02 -- Long series: only the file's issue while choosing
+
+- **Looking at a long series in the series list fetches only the issue with the file's number**, in one request.
+  Before, clicking on 2000 AD fetched all of its 2500 issues (26 requests out of Comic Vine's hourly allowance) just
+  to show one cover. The whole list is still fetched when you open Browse Issues or run Auto, where it pays for itself
+  over many files. A series of up to 100 issues is one request either way and works as before.
+- When Comic Vine finds no issue with that exact number, the series list says so and points to Browse Issues (which
+  also finds "1.0" for "1").
+- The issue list now goes up to 10,000 issues (it stopped at 3,000).
+
 ## 2026-12-01#01 -- Comic Vine browser finds the issue of a one-shot
 
 - **A series with only one issue now has that issue picked for you**, as a longer series does by number. A one-shot or

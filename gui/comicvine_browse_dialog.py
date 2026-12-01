@@ -74,6 +74,8 @@ from core.comicvine_browse import (
     ComicVineVolume,
     candidate_for,
     download_image,
+    PAGE_SIZE,
+    fetch_issues_numbered,
     fetch_volume_issues,
     find_issue_by_number,
     number_summary,
@@ -228,10 +230,12 @@ class ComicVineBrowseDialog(OwnedDialog):
         # Caches for the whole session: a batch of one series asks Comic Vine once.
         self._volume_cache: dict[str, list[ComicVineVolume]] = {}
         self._issue_cache: dict[str, list[ComicVineIssue]] = {}
+        self._numbered_cache: dict[tuple[str, str], list[ComicVineIssue]] = {}  # (volume id, number): step 1
         self._image_cache: dict[str, bytes] = {}
         self._hash_cache: dict[str, Optional[int]] = {}
         # What could not be fetched (tried again on the next Search, not on every redraw).
         self._issue_failed: dict[str, str] = {}
+        self._numbered_failed: dict[tuple[str, str], str] = {}
         self._image_failed: set[str] = set()
 
         self._prior_volume_ids: set[str] = set()
@@ -549,6 +553,24 @@ class ComicVineBrowseDialog(OwnedDialog):
             return self._issue_cache[volume_id], False
         return None, volume_id not in self._issue_failed
 
+    def _numbered(self, volume: ComicVineVolume, number: str) -> tuple[Optional[list[ComicVineIssue]], bool]:
+        """(the volume's issues with this number or None, still loading): one request, for looking at a
+        long series in step 1 without paging through its whole issue list. Same pattern as _issues."""
+        key = (volume.volume_id, number)
+        if key not in self._numbered_cache and key not in self._numbered_failed:
+            def store(issues, error) -> None:
+                if error is None:
+                    self._numbered_cache[key] = issues
+                else:
+                    self._numbered_failed[key] = str(error)
+                self._redraw()
+
+            self._request(("numbered",) + key, fetch_issues_numbered, self._api_key, volume.volume_id, number,
+                          then=store)
+        if key in self._numbered_cache:
+            return self._numbered_cache[key], False
+        return None, key not in self._numbered_failed
+
     def _hash_for(self, url: str) -> Optional[int]:
         if url not in self._hash_cache:
             self._hash_cache[url] = cover_hash(self._image_cache.get(url))
@@ -735,6 +757,7 @@ class ComicVineBrowseDialog(OwnedDialog):
             return
         # A new search tries again what could not be fetched before (a timeout is often passing).
         self._issue_failed.clear()
+        self._numbered_failed.clear()
         self._image_failed.clear()
 
         key = series.lower()
@@ -889,18 +912,28 @@ class ComicVineBrowseDialog(OwnedDialog):
         number = self.number_edit.text().strip()
         issue, note, image_url, waiting = None, "", volume.image_url, False
         # Without a number only a one-issue series can name its issue, so only that one is fetched for it.
+        # A long series (more than one page of issues: 2000 AD is 26 pages) is only looked at here, so only
+        # the issue with the file's number is fetched; its whole list waits for Browse Issues or Auto.
+        whole = not number or volume.issue_count <= PAGE_SIZE or volume.volume_id in self._issue_cache
         if self._api_key and (number or volume.issue_count == 1):
-            issues, waiting = self._issues(volume)
+            if whole:
+                issues, waiting = self._issues(volume)
+            else:
+                issues, waiting = self._numbered(volume, number)
             if self._selected_volume() is not volume:
                 return  # an answer that arrived just now redrew another row already
             if issues is not None:
                 issue = find_issue_by_number(issues, number)
-                if issue is None and number:
+                if issue is None and number and whole:
                     note = f"No issue #{number} in this series. It has: {number_summary(issues) or 'none'}."
+                elif issue is None and number:
+                    note = f"Comic Vine finds no issue numbered {number} in this series. Browse Issues shows them all."
             elif waiting:
-                image_url, note = "", "Loading the issue list..."
-            else:
+                image_url, note = "", "Loading the issue..." if not whole else "Loading the issue list..."
+            elif whole:
                 note = f"Could not fetch the issue list: {self._issue_failed.get(volume.volume_id, '')}"
+            else:
+                note = f"Could not fetch issue #{number}: {self._numbered_failed.get((volume.volume_id, number), '')}"
         if issue is not None and issue.image_url:
             image_url = issue.image_url
             note = f"{volume.name} #{issue.number}" + (f' – "{issue.name}"' if issue.name else "")

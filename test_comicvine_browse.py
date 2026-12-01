@@ -142,6 +142,24 @@ def test_find_issue_by_number_matches_equivalent_numbers():
     assert cb.find_issue_by_number(issues, "3") is None
 
 
+def test_fetch_issues_numbered_asks_for_the_one_number_in_one_request():
+    urls = []
+
+    def fetch(url):
+        urls.append(url)
+        return json.dumps({"status_code": 1, "number_of_total_results": 1, "results": [
+            {"id": 9, "issue_number": "2001", "name": "Prog 2001", "image": {"small_url": "https://x/s.png"},
+             "api_detail_url": "https://x/issue/9/"}]}).encode("utf-8")
+
+    issues = cb.fetch_issues_numbered("KEY", "4075", "2001", fetch=fetch)
+    assert [i.number for i in issues] == ["2001"]
+    assert len(urls) == 1
+    assert "filter=volume%3A4075%2Cissue_number%3A2001" in urls[0]
+    assert cb.fetch_issues_numbered("KEY", "4075", "", fetch=fetch) == []  # nothing to ask
+    assert cb.fetch_issues_numbered("KEY", "4075", "1,2", fetch=fetch) == []  # would break the filter
+    assert len(urls) == 1
+
+
 def test_find_issue_by_number_takes_the_only_issue_of_a_one_shot():
     one = [cb.ComicVineIssue(number="1")]
     assert cb.find_issue_by_number(one, "") is one[0]  # "Batman - The Killing Joke (1988).cbz": no number

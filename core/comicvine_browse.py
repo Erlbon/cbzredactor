@@ -38,7 +38,7 @@ from core.comicvine_lookup import (
 from redactor_common.core.lookup_client import as_dict, as_int, as_text, dict_items, fetch_bytes, fetch_json
 
 PAGE_SIZE = 100  # Comic Vine's maximum per request
-MAX_PAGES = 30  # a runaway volume (3000 issues) is cut off rather than looping forever
+MAX_PAGES = 100  # a runaway volume (10000 issues) is cut off rather than looping forever; 2000 AD is past 2500
 
 # Mirror publishers that reprint the common US series in other countries;
 # a small penalty so the original wins a tie (the same list the plugin uses).
@@ -255,6 +255,24 @@ def fetch_volume_issues(api_key: str, volume_id: str, fetch=None) -> list[ComicV
         if not results or len(issues) >= total:
             break
     return sorted(issues, key=issue_sort_key)
+
+
+def fetch_issues_numbered(api_key: str, volume_id: str, number: str, fetch=None) -> list[ComicVineIssue]:
+    """Only the issue(s) of one volume with this number: one request, however long the volume is
+    (2000 AD has 2500 issues: 26 requests for the whole list). Comic Vine compares the text as it is,
+    so "1" does not find an issue numbered "1.0"; the whole list does."""
+    _need_key(api_key)
+    fetch = fetch or _default_fetch
+    number = (number or "").strip()
+    if not number or "," in number or ":" in number:
+        return []  # nothing to ask, or text that would break Comic Vine's filter syntax
+    url = _url(
+        "issues", api_key, filter=f"volume:{volume_id},issue_number:{number}", limit=PAGE_SIZE,
+        field_list="id,name,issue_number,cover_date,image,api_detail_url,site_detail_url",
+    )
+    data = fetch_json(url, fetch, error_cls=ComicVineLookupError, source_name="Comic Vine")
+    _check_status(data)
+    return sorted((_issue_from_result(result) for result in dict_items(data.get("results"))), key=issue_sort_key)
 
 
 def find_issue_by_number(issues: list[ComicVineIssue], number: str):
