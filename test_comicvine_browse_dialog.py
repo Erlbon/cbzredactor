@@ -381,6 +381,26 @@ def test_yes_applies_straight_from_the_series_list_when_the_series_has_the_numbe
     assert dialog.result() == dialog.DialogCode.Accepted
 
 
+def test_a_one_shot_without_a_number_applies_straight_from_the_series_list(tmp_path, net, monkeypatch):
+    one_shot = ComicVineVolume(volume_id="7", name="Batman: The Killing Joke", start_year="1988", issue_count=1,
+                               publisher="DC Comics", image_url="https://x/v7.png", detail_url="https://x/volume/7/")
+    monkeypatch.setattr(dlg_mod, "search_volumes", lambda key, series, fetch=None, max_results=100: [one_shot])
+    monkeypatch.setitem(ISSUES, "7", [ComicVineIssue(issue_id="701", number="1", image_url="https://x/i701.png",
+                                                     detail_url="https://x/issue/701/")])
+    book = _book(tmp_path, name="Batman - The Killing Joke (1988).cbz", series="", number="")
+    dialog = ComicVineBrowseDialog([book])
+    assert dialog.number_edit.text() == ""
+    assert dialog._series_issue is not None  # the series' only issue, found without a number
+    assert dialog.use_btn.isEnabled()
+    dialog.use_btn.click()
+    assert dialog.stack.currentIndex() == STEP_SERIES  # never went to the issue list
+    assert dialog.accepted_metadata()[0]["title"] == "details of https://x/issue/701/"
+
+    dialog = ComicVineBrowseDialog([_book(tmp_path, name="Batman - The Killing Joke (1988).cbz", series="", number="")])
+    dialog.browse_btn.click()
+    assert dialog._selected_issue().issue_id == "701"  # and the issue list has it selected
+
+
 def test_the_series_and_issue_tables_sort_by_header_numerically(tmp_path, net):
     from PyQt6.QtCore import Qt
     dialog = ComicVineBrowseDialog([_book(tmp_path)])
