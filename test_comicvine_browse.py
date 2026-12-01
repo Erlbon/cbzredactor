@@ -142,6 +142,18 @@ def test_find_issue_by_number_matches_equivalent_numbers():
     assert cb.find_issue_by_number(issues, "3") is None
 
 
+def test_find_issue_by_number_takes_the_only_issue_of_a_one_shot():
+    one = [cb.ComicVineIssue(number="1")]
+    assert cb.find_issue_by_number(one, "") is one[0]  # "Batman - The Killing Joke (1988).cbz": no number
+    assert cb.find_issue_by_number(one, "1") is one[0]
+    assert cb.find_issue_by_number(one, "5") is None  # a number that is not there still is not there
+    unnumbered = [cb.ComicVineIssue(number="")]
+    assert cb.find_issue_by_number(unnumbered, "1") is unnumbered[0]
+    assert cb.find_issue_by_number(unnumbered, "") is unnumbered[0]
+    two = [cb.ComicVineIssue(number="1"), cb.ComicVineIssue(number="2")]
+    assert cb.find_issue_by_number(two, "") is None  # more than one: no guessing
+
+
 def test_number_summary_shows_runs_and_gaps():
     issues = [cb.ComicVineIssue(number=n) for n in ("1", "2", "3", "5", "7", "8", "Annual 1")]
     assert cb.number_summary(issues) == "1-3, 5, 7-8, Annual 1"

@@ -258,10 +258,15 @@ def fetch_volume_issues(api_key: str, volume_id: str, fetch=None) -> list[ComicV
 
 
 def find_issue_by_number(issues: list[ComicVineIssue], number: str):
-    """The issue whose number equals `number` ("1" matches "1.0"), or None."""
+    """The issue whose number equals `number` ("1" matches "1.0"), or None.
+
+    A series with only one issue (a one-shot, a graphic novel) gives that issue when the file name has no
+    number, or when Comic Vine has no number on it: there is nothing else it could be."""
     for issue in issues:
         if _numbers_equivalent(issue.number, number):
             return issue
+    if len(issues) == 1 and (not (number or "").strip() or not (issues[0].number or "").strip()):
+        return issues[0]
     return None
 
 

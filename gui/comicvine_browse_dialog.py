@@ -682,10 +682,10 @@ class ComicVineBrowseDialog(OwnedDialog):
             self._auto_stop("Comic Vine did not send the issue list.")
             return
         number = self.number_edit.text().strip()
-        if not number:
+        issue = find_issue_by_number(issues, number)  # a one-issue series needs no number
+        if issue is None and not number:
             self._auto_stop("no issue number in the file name.")
             return
-        issue = find_issue_by_number(issues, number)
         if issue is None:
             self._auto_stop(f"{volume.name} ({volume.start_year}) has no issue #{number}.")
             return
@@ -888,13 +888,14 @@ class ComicVineBrowseDialog(OwnedDialog):
 
         number = self.number_edit.text().strip()
         issue, note, image_url, waiting = None, "", volume.image_url, False
-        if number and self._api_key:
+        # Without a number only a one-issue series can name its issue, so only that one is fetched for it.
+        if self._api_key and (number or volume.issue_count == 1):
             issues, waiting = self._issues(volume)
             if self._selected_volume() is not volume:
                 return  # an answer that arrived just now redrew another row already
             if issues is not None:
                 issue = find_issue_by_number(issues, number)
-                if issue is None:
+                if issue is None and number:
                     note = f"No issue #{number} in this series. It has: {number_summary(issues) or 'none'}."
             elif waiting:
                 image_url, note = "", "Loading the issue list..."
@@ -963,7 +964,7 @@ class ComicVineBrowseDialog(OwnedDialog):
         self._issues_wanted = None
 
         number = self.number_edit.text().strip()
-        match = find_issue_by_number(issues, number) if number else None
+        match = find_issue_by_number(issues, number)  # a one-issue series matches without a number
         self._reset_sort(self.issue_table)
         self._selecting += 1
         try:

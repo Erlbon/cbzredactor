@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-01#01 -- Comic Vine browser finds the issue of a one-shot
+
+- **A series with only one issue now has that issue picked for you**, as a longer series does by number. A one-shot or
+  graphic novel ("Batman - The Killing Joke (1988).cbz") has no number in its name, so before you had to choose the
+  series and then the issue by hand. Now the series list shows its cover and Use applies it at once, and Auto carries
+  on through such files too. A number that the series does not have still stops it.
+
 ## 2026-11-28#02 -- redactor_common 2026-11-28-01
 
 - The family's shared library moves to 2026-11-28-01 (one pin across the family). Its changes since 2026-11-27-08
