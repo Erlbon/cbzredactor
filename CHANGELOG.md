@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-02#03 -- Comics made into EPUBs convert to CBZ
+
+- **A comic that someone has made into an EPUB now converts to a CBZ**, like a CBR (Open, Convert to CBZ and Redact all
+  take .epub). Its pictures are copied unchanged, in the EPUB's reading order, as 001, 002, ... The EPUB's metadata goes
+  into ComicInfo.xml (series and number from calibre, publisher, date, authors as Writer, language, summary, ISBN),
+  with calibre's metadata.opf beside it filling the gaps.
+- **An ordinary book EPUB is refused and left alone**: it converts only when at least 9 in 10 of its pages are
+  pictures. Books belong in Epub Redactor.
+- **calibre's separate cover:** when it is page 1 again (often sharper than the pages), it takes page 1's place, so the
+  CBZ has no doubled first page. Any other cover goes in front as a page of its own.
+- The Ext column says "EPUB", not "EPUB → ZIP".
+
 ## 2026-12-02#02 -- Comic Vine browser: Use Series Only
 
 - **New button "Use Series Only"**, for an issue newer than Comic Vine's. It copies the series' details to the file

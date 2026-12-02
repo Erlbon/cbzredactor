@@ -65,10 +65,16 @@ from core.cbz_file import (
     _is_image,
     resize_zip,
 )
+from core.comicinfo import ComicInfoMetadata, serialize_comicinfo_xml
+from core.cover_hash import MATCH_THRESHOLD, cover_hash, similarity
+from core.epub_comic import NotAComicEpub, opf_metadata, read_epub_comic
 from core.image_resize import ResizeOptions
 from core.zip_rewrite import CbzError, NewEntry, write_new_archive
 
-FOREIGN_ARCHIVE_EXTENSIONS = (".cbr", ".cbt", ".cb7")
+# ".epub": a comic someone made into an EPUB (core/epub_comic.py) -- its pictures become the CBZ's pages;
+# an ordinary book EPUB is refused and left alone (user, 2026-12-02).
+FOREIGN_ARCHIVE_EXTENSIONS = (".cbr", ".cbt", ".cb7", ".epub")
+EPUB_EXTENSION = ".epub"
 
 # STORED_EXTENSIONS (page formats stored, not deflated again) lives in core/cbz_file.py,
 # shared with Resize; re-exported here.
@@ -175,6 +181,9 @@ def convert_to_cbz(
     """
     report = _Progress(progress, should_cancel)
     ext = os.path.splitext(source_path)[1].lower()
+    if ext == EPUB_EXTENSION:
+        # A ZIP inside, but never copied as one: its pages are XHTML wrapped around the pictures.
+        return _convert_epub(source_path, output_path, report, resize, resize_summary)
     container = detect_container(source_path)
     if container == CONTAINER_UNKNOWN:
         if ext not in FOREIGN_ARCHIVE_EXTENSIONS:
@@ -254,6 +263,91 @@ def convert_to_cbz(
                 raise
             raise ForeignArchiveConversionError(f"Could not write CBZ file: {exc}") from exc
 
+    return output_path
+
+
+# ComicInfo's LanguageISO is the two-letter code; calibre's metadata.opf often has the three-letter one.
+_LANGUAGE_2 = {"deu": "de", "ger": "de", "eng": "en", "fra": "fr", "fre": "fr", "spa": "es", "ita": "it",
+               "nld": "nl", "dut": "nl", "nor": "no", "nob": "no", "swe": "sv", "dan": "da", "fin": "fi",
+               "jpn": "ja", "por": "pt", "pol": "pl"}
+
+
+def _epub_metadata(source_path: str, embedded: dict) -> dict:
+    """The EPUB's own metadata, gaps filled from calibre's metadata.opf in the same folder (a calibre
+    library keeps one per book: ISBN, the real date, the summary). The EPUB's own fields win: its
+    series is the one it was made under."""
+    fields_found = dict(embedded)
+    sidecar = os.path.join(os.path.dirname(source_path), "metadata.opf")
+    try:
+        if os.path.isfile(sidecar) and os.path.getsize(sidecar) <= 1024 * 1024:
+            with open(sidecar, "rb") as handle:
+                for key, value in opf_metadata(handle.read()).items():
+                    fields_found.setdefault(key, value)
+    except (OSError, NotAComicEpub):
+        pass  # a broken sidecar costs only its fields
+    if "language_iso" in fields_found:
+        fields_found["language_iso"] = _LANGUAGE_2.get(fields_found["language_iso"], fields_found["language_iso"])
+    return fields_found
+
+
+def _convert_epub(source_path: str, output_path: Optional[str], report: "_Progress",
+                  resize: Optional[ResizeOptions], resize_summary: Optional[ResizeSummary]) -> str:
+    """A comic EPUB to a CBZ: its pictures, in reading order and unchanged, as 001.png, 002.png...,
+    and a ComicInfo.xml from its metadata. An ordinary book EPUB is refused (core/epub_comic.py).
+    The cover: when the EPUB keeps one apart from the pages and it is page 1 again (calibre does
+    this, often at a higher resolution than the pages), it takes page 1's place; any other cover
+    goes in front as a page of its own."""
+    if output_path is None:
+        output_path = os.path.splitext(source_path)[0] + ".cbz"
+    if os.path.exists(output_path):
+        raise ForeignArchiveConversionError(f"{os.path.basename(output_path)} already exists -- not overwriting it.")
+    try:
+        comic = read_epub_comic(source_path)
+    except NotAComicEpub as exc:
+        raise ForeignArchiveConversionError(f"Not converted: {exc} The original is untouched.") from exc
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise ForeignArchiveConversionError(f"Could not read EPUB file: {_describe(exc)}") from exc
+
+    tmp_output = output_path + ".tmp_convert"
+    try:
+        with zipfile.ZipFile(source_path) as zf, \
+                tempfile.TemporaryDirectory(prefix="cbzredactor_convert_") as tmp_dir:
+            pages = list(comic.pages)
+            if comic.cover:
+                same = similarity(cover_hash(zf.read(comic.cover)), cover_hash(zf.read(pages[0])))
+                if same >= MATCH_THRESHOLD:
+                    pages[0] = comic.cover
+                else:
+                    pages.insert(0, comic.cover)
+            report.expected = sum(zf.getinfo(name).file_size for name in pages)
+            done = 0
+            for number, name in enumerate(pages, 1):
+                report.check()
+                ext = os.path.splitext(name)[1].lower()
+                with zf.open(name) as src, open(os.path.join(tmp_dir, f"{number:03d}{ext}"), "wb") as dst:
+                    while True:
+                        chunk = src.read(_CHUNK)
+                        if not chunk:
+                            break
+                        dst.write(chunk)
+                        done += len(chunk)
+                        report.report(0, done)
+            metadata = _epub_metadata(source_path, comic.metadata)
+            if metadata:
+                info = ComicInfoMetadata(**metadata)
+                with open(os.path.join(tmp_dir, "ComicInfo.xml"), "wb") as handle:
+                    handle.write(serialize_comicinfo_xml(info))
+            summary = _write_zip(tmp_dir, tmp_output, report, resize)
+            if resize_summary is not None and summary is not None:
+                _copy_summary(summary, resize_summary)
+            _verify_cbz(tmp_output, len(pages), report)
+            report.check()
+            os.replace(tmp_output, output_path)
+    except (OSError, zipfile.BadZipFile, ForeignArchiveConversionError) as exc:
+        _remove_quietly(tmp_output)
+        if isinstance(exc, ForeignArchiveConversionError):
+            raise
+        raise ForeignArchiveConversionError(f"Could not write CBZ file: {exc}") from exc
     return output_path
 
 
