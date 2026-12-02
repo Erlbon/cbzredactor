@@ -94,3 +94,55 @@ def test_guess_year_ignores_implausible_numbers():
 
 def test_guess_year_returns_empty_when_no_annotation_present():
     assert guess_year("/x/Just A Title.cbz", "") == ""
+
+
+# --- the collection's own names: "{series} {number} ({publisher}, {year}-{month}).cbz" ---
+
+from core.filename_guess import guess_is_tpb, guess_publisher  # noqa: E402
+
+
+def test_library_names_give_series_number_year_and_publisher():
+    path = "3 Guns 001 (Boom, 2013-08).webp.cbz"
+    assert guess_series_and_number(path) == ("3 Guns", "1")
+    assert guess_year(path) == "2013"
+    assert guess_publisher(path) == "Boom"
+    assert guess_publisher(path, "BOOM! Studios") == "BOOM! Studios"  # ComicInfo wins
+    assert not guess_is_tpb(path)
+
+
+def test_tpb_names_drop_tpb_from_the_series_and_number_by_volume():
+    cases = {
+        "3 Guns TPB (Boom, 2014-10).webp.cbz": ("3 Guns", "1"),
+        "3 Guns TPB v02 (Boom, 2015-10).cbz": ("3 Guns", "2"),
+        "Zombie Tramp v3 TPB - v03 - Sleazy Rider (ALE, 2015-05).cbz": ("Zombie Tramp", "3"),
+        "From the World of Minor Threats - The Brood TPB (Dark Horse Comics, 2025-07).cbz":
+            ("From the World of Minor Threats - The Brood", "1"),
+        "The Unwritten Vol. 10 (Vertigo, 2014-12).cbz": ("The Unwritten", "10"),
+        "3 Guns TPB (2014).cbz": ("3 Guns", "1"),  # a scene-style name too
+    }
+    for path, expected in cases.items():
+        assert guess_series_and_number(path) == expected, path
+    assert guess_year("3 Guns TPB v02 (Boom, 2015-10).cbz") == "2015"
+    assert guess_is_tpb("3 Guns TPB v02 (Boom, 2015-10).cbz")
+    assert guess_is_tpb("Saga v01 (2012) (TPB).cbz")
+    assert guess_is_tpb("x.cbz", "", "TPB")  # ComicInfo's Format
+    assert guess_series_and_number("x.cbz", "3 Guns TPB", "2") == ("3 Guns", "2")  # ComicInfo's Series
+    assert guess_is_tpb("x.cbz", "3 Guns TPB")
+
+
+def test_new_scene_named_collections_are_tpbs_numbered_by_volume():
+    """New downloads are what gets looked up, so their scene names matter most."""
+    cases = {
+        "Saga v01 (2012) (Digital) (Empire).cbz": ("Saga", "1"),
+        "Saga - Volume 1 (2012) (Digital).cbz": ("Saga", "1"),
+        "Invincible Vol 01 - Family Matters (2005) (digital-Empire).cbz": ("Invincible", "1"),
+        "The Walking Dead v032 - Rest in Peace (2019) (Digital).cbr": ("The Walking Dead", "32"),
+        "Batman - Year One (2005) (TPB) (Digital) (Zone-Empire).cbr": ("Batman - Year One", "1"),
+        "Batman - Year One TPB (2005) (digital).cbz": ("Batman - Year One", "1"),
+    }
+    for path, expected in cases.items():
+        assert guess_series_and_number(path) == expected, path
+        assert guess_is_tpb(path), path
+    for single in ("Batman v2 012 (2012) (digital).cbz", "Batman (2016) 045 (digital).cbz",
+                   "Batman 045 (2018) (digital).cbz", "Batman - The Killing Joke (1988).cbz"):
+        assert not guess_is_tpb(single), single
