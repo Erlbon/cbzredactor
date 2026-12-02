@@ -78,11 +78,13 @@ from core.comicvine_browse import (
     fetch_issues_numbered,
     fetch_volume_issues,
     find_issue_by_number,
+    ISSUE_ONLY_FIELDS,
+    nearest_issue_before,
     number_summary,
     rank_volumes,
     search_volumes,
 )
-from core.comicvine_lookup import ComicVineLookupError, _split_words, fetch_issue_details
+from core.comicvine_lookup import ComicVineIssueDetails, ComicVineLookupError, _split_words, fetch_issue_details
 from core.cover_hash import MATCH_THRESHOLD, cover_hash, preview_and_hash, similarity
 from core.filename_guess import guess_is_tpb, guess_publisher, guess_series_and_number, guess_year
 from gui import app_settings
@@ -318,6 +320,15 @@ class ComicVineBrowseDialog(OwnedDialog):
         self.browse_btn = QPushButton("Show Issues of This Series")
         self.browse_btn.setToolTip("List every issue of the selected series, to pick another one")
         step_row.addWidget(self.browse_btn)
+        # For an issue newer than Comic Vine's (user, 2026-12-02): the series' details without the issue's own.
+        self.series_btn = QPushButton("Use Series Only")
+        self.series_btn.setToolTip(
+            "For an issue Comic Vine does not have yet: copy this series' details to the file -- series, "
+            "volume, publisher, credits, characters, teams, locations and story arc, from its newest issue "
+            "before this one. The file keeps its own number, date and title; that issue's summary and "
+            "Comic Vine link are left out too, since they describe that other issue."
+        )
+        step_row.addWidget(self.series_btn)
         root.addLayout(step_row)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -414,6 +425,7 @@ class ComicVineBrowseDialog(OwnedDialog):
         self.skip_btn.clicked.connect(self._next_book)
         self.use_btn.clicked.connect(self._use_current)
         self.browse_btn.clicked.connect(self._use_volume)
+        self.series_btn.clicked.connect(self._use_series)
         self.auto_btn.clicked.connect(self._toggle_auto)
         self.finish_btn.clicked.connect(self._stop)
         self.cancel_btn.clicked.connect(self.reject)
@@ -1097,10 +1109,51 @@ class ComicVineBrowseDialog(OwnedDialog):
         if issue is not None:
             self._apply(self._current_volume, issue)
 
-    def _apply(self, volume: Optional[ComicVineVolume], issue: Optional[ComicVineIssue]) -> None:
+    # ------------------------------------------------------------------
+    # Use Series Only: an issue newer than Comic Vine's
+
+    def _series_volume(self) -> Optional[ComicVineVolume]:
+        return self._selected_volume() if self.stack.currentIndex() == STEP_SERIES else self._current_volume
+
+    def _use_series(self) -> None:
+        """The series' details from its newest issue before the file's number, without what belongs to
+        that issue only (core.comicvine_browse.ISSUE_ONLY_FIELDS). Needs the issue list: fetched first
+        when it is not here yet (one request per 100 issues)."""
+        volume = self._series_volume()
+        if volume is None or self._finishing:
+            return
+        if self._auto:
+            self._auto_stop("")
+        issues = self._issue_cache.get(volume.volume_id)
+        if issues is not None:
+            self._apply(volume, nearest_issue_before(issues, self.number_edit.text().strip()), series_only=True)
+            return
+        gen = self._gen
+        self.info_label.setText("Loading the issue list...")
+        self.series_btn.setEnabled(False)
+
+        def then(result, error) -> None:
+            if error is None:
+                self._issue_cache[volume.volume_id] = result
+            else:
+                self._issue_failed[volume.volume_id] = str(error)
+            if gen != self._gen or self._finishing:
+                return  # moved on to another file meanwhile: nothing is applied
+            if error is not None:
+                self._update_buttons()
+                self._warn(error)
+                return
+            self._apply(volume, nearest_issue_before(result, self.number_edit.text().strip()), series_only=True)
+
+        self._request(("issues", volume.volume_id), fetch_volume_issues, self._api_key, volume.volume_id, then=then)
+
+    def _apply(self, volume: Optional[ComicVineVolume], issue: Optional[ComicVineIssue],
+               series_only: bool = False) -> None:
         """Records the answer and moves straight on to the next file; the issue's details (credits,
-        summary...) are fetched in the background. Stop / the last file waits for them."""
-        if volume is None or issue is None or self._finishing:
+        summary...) are fetched in the background. Stop / the last file waits for them.
+        series_only: `issue` is only where the series' details are copied from (None: a series with no
+        issues yet, so series, volume and publisher alone)."""
+        if volume is None or (issue is None and not series_only) or self._finishing:
             return
         index = self._index
         self._token += 1
@@ -1109,9 +1162,11 @@ class ComicVineBrowseDialog(OwnedDialog):
         self._pending[index] = token
         self._results.pop(index, None)
         self._errors.pop(index, None)
-        self._used[index] = f"{volume.name} #{issue.number}"
+        if series_only:
+            self._used[index] = f"{volume.name} (series only" + (f", from #{issue.number})" if issue else ")")
+        else:
+            self._used[index] = f"{volume.name} #{issue.number}"
         name = os.path.basename(self._book.path)
-        candidate = candidate_for(volume, issue)
 
         def then(details, error) -> None:
             if self._answers.get(index) != token:
@@ -1123,9 +1178,21 @@ class ComicVineBrowseDialog(OwnedDialog):
                 details.publisher = volume.publisher
                 if volume.year_number():
                     details.volume = str(volume.year_number())
-                self._results[index] = details.as_dict()
+                fields = details.as_dict()
+                if series_only:
+                    fields = {key: value for key, value in fields.items() if key not in ISSUE_ONLY_FIELDS}
+                    fields["series"] = volume.name
+                self._results[index] = fields
             self._finish_if_done()
             self._auto_tick()  # Auto waits for these details before the next file
+
+        if issue is None:  # series only, from a series with no issues: nothing to fetch
+            self._prior_volume_ids.add(volume.volume_id)
+            self._last_volume, self._last_series_key = volume, _series_key(self.series_edit.text())
+            then(ComicVineIssueDetails(volume_name=volume.name), None)
+            self._next_book()
+            return
+        candidate = candidate_for(volume, issue)
 
         self._prior_volume_ids.add(volume.volume_id)  # the chosen series is remembered for the next file
         self._last_volume = volume
@@ -1157,7 +1224,8 @@ class ComicVineBrowseDialog(OwnedDialog):
         self._auto = False
         self._selection_timer.stop()
         self._auto_timer.stop()
-        for widget in (self.stack, self.search_btn, self.key_btn, self.back_btn, self.browse_btn, self.use_btn,
+        for widget in (self.stack, self.search_btn, self.key_btn, self.back_btn, self.browse_btn, self.series_btn,
+                       self.use_btn,
                        self.auto_btn, self.skip_btn, self.finish_btn):
             widget.setEnabled(False)
         self._finish_if_done()
@@ -1214,6 +1282,7 @@ class ComicVineBrowseDialog(OwnedDialog):
         else:
             self.use_btn.setEnabled(self._series_issue is not None)
             self.browse_btn.setEnabled(self._selected_volume() is not None)
+        self.series_btn.setEnabled(self._series_volume() is not None)
         self.auto_btn.setAccessibleName("Pause Auto" if self._auto else AUTO_LABEL)
         self.auto_btn.setIcon(self._pause_icon if self._auto else self._auto_icon)
         self.auto_btn.setToolTip("Pause Auto: stay on this file and carry on by hand" if self._auto else self._auto_tip)

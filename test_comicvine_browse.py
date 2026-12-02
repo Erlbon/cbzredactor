@@ -235,3 +235,12 @@ def test_a_tpb_prefers_the_same_named_series_that_started_nearer_its_year():
     # Never past name or publisher: a series of another name still loses.
     other = _volume(volume_id="3", name="3 Guns Collection", start_year="2014", issue_count=2)
     assert cb.rank_volumes([other, singles], "3 Guns", "1", "2014", is_tpb=True)[0] is singles
+
+
+def test_nearest_issue_before_takes_the_newest_issue_below_the_files_number():
+    issues = [cb.ComicVineIssue(number=n) for n in ("1", "2", "10", "11", "Annual 1")]
+    assert cb.nearest_issue_before(issues, "12").number == "11"  # #12 is newer than Comic Vine
+    assert cb.nearest_issue_before(issues, "11").number == "10"
+    assert cb.nearest_issue_before(issues, "").number == "11"  # no number: the newest
+    assert cb.nearest_issue_before([cb.ComicVineIssue(number="Annual 1")], "3").number == "Annual 1"
+    assert cb.nearest_issue_before([], "3") is None
