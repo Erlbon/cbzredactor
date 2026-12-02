@@ -397,9 +397,10 @@ class GuardStep(Step):
 
 class ConvertStep(Step):
     key = "convert_to_cbz"
-    label = "Convert CBR/CB7/CBT to CBZ"
+    label = "Convert CBR/CB7/CBT/EPUB to CBZ"
     description = (
-        "Converts a CBR, CB7 or CBT (or a file whose extension doesn't match what it really is) to a real "
+        "Converts a CBR, CB7, CBT or a comic made into an EPUB (an ordinary book EPUB is refused and left "
+        "alone) (or a file whose extension doesn't match what it really is) to a real "
         "CBZ, checked before anything else happens. The finished file is saved under the .cbz name and the "
         "foreign original ALWAYS goes to the Recycle Bin here (the Convert to CBZ dialog's 'Move the originals "
         "to the Recycle Bin' checkbox does not apply to Redact). If Tools > Preferences > Conversion says to always resize "

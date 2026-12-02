@@ -66,7 +66,7 @@ def preference_sections() -> list[PrefSection]:
             PrefSpec(
                 KEY_RESIZE_ON_CONVERT, "Resize pages while converting", "choice",
                 app_settings.RESIZE_ON_CONVERT_ASK,
-                help="Converting a CBR/CBT/CB7 can shrink its pages in the same step, with the "
+                help="Converting a CBR/CBT/CB7/EPUB can shrink its pages in the same step, with the "
                      "Resize defaults below (one pass, not a conversion and then a rewrite). "
                      "Ask: one question per batch. Redact never asks: it resizes only on Always.",
                 choices=(
@@ -76,7 +76,7 @@ def preference_sections() -> list[PrefSection]:
                 ),
             ),
         ),
-        "What happens when a file is not a real CBZ (a CBR, CBT or CB7, or an archive with the wrong extension).",
+        "What happens when a file is not a real CBZ (a CBR, CBT or CB7, a comic made into an EPUB, or an archive with the wrong extension).",
     )
     resize = PrefSection(
         "resize", "Resize defaults",

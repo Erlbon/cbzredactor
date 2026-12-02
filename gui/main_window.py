@@ -1045,7 +1045,7 @@ class MainWindow(QMainWindow):
         start_dir = app_settings.load_last_directory()
         paths, _ = QFileDialog.getOpenFileNames(
             self, "Open Files", start_dir,
-            "Comic Book Archives (*.cbz *.cbr *.cbt *.cb7);;All Files (*)",
+            "Comic Book Archives (*.cbz *.cbr *.cbt *.cb7 *.epub);;All Files (*)",
         )
         if paths:
             app_settings.save_last_directory(paths[0])
@@ -1068,7 +1068,7 @@ class MainWindow(QMainWindow):
         if not paths:
             QMessageBox.information(
                 self, "No Files Found",
-                "No .cbz, .cbr, .cbt, or .cb7 files were found in that folder"
+                "No .cbz, .cbr, .cbt, .cb7 or .epub files were found in that folder"
                 + (" or its subfolders." if recursive else " (File > Include Subfolders is off)."),
             )
             return
@@ -1107,7 +1107,7 @@ class MainWindow(QMainWindow):
             "Remember Convert Now / Add Unconverted for later loads (Tools > Preferences > Conversion)"
         )
         remember_checkbox.setToolTip(
-            "Remembers ONLY whether CBR/CB7/CBT files are converted on load (the conversion policy's Open choice). "
+            "Remembers ONLY whether CBR/CB7/CBT/EPUB files are converted on load (the conversion policy's Open choice). "
             "Skip is never remembered; the original choice above applies to this load only, and resizing is "
             "never switched on here."
         )
@@ -3946,7 +3946,7 @@ class MainWindow(QMainWindow):
             return
 
         paths, _ = QFileDialog.getOpenFileNames(
-            self, "Convert to CBZ", "", "Comic Archives (*.cbr *.cbt *.cb7 *.cbz)"
+            self, "Convert to CBZ", "", "Comic Archives (*.cbr *.cbt *.cb7 *.epub *.cbz)"
         )
         if not paths:
             return
@@ -4147,7 +4147,7 @@ class MainWindow(QMainWindow):
         if pool and all(book.needs_conversion for book in pool):
             which = "The selected file(s) are" if selected else "Every loaded file is"
             return "Convert to CBZ First", (
-                f"{which} still CBR/CB7/CBT (or not really a ZIP), and this app only edits CBZ files. "
+                f"{which} still CBR/CB7/CBT/EPUB (or not really a ZIP), and this app only edits CBZ files. "
                 "Convert them first: right-click > Convert ... to CBZ, or Repair > Convert to CBZ."
             )
         return "No Files", "Open some files first" + (f" (or select the ones to {verb})." if verb else ".")

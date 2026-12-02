@@ -65,6 +65,8 @@ def extension_label(path: str, container: str) -> str:
     container isn't what the extension promises."""
     ext = os.path.splitext(path)[1].lower()
     label = ext.lstrip(".").upper() or "?"
+    if ext == ".epub":
+        return label  # an EPUB is a ZIP by definition: "EPUB → ZIP" would only confuse
     expected = EXPECTED_CONTAINER.get(ext)
     if container != CONTAINER_UNKNOWN and container != expected:
         return f"{label} → {CONTAINER_LABELS[container]}"
