@@ -541,3 +541,29 @@ def test_the_dialog_prefills_the_publisher_and_ranks_by_it(tmp_path, net):
     book.metadata.publisher = "DC Comics"
     dialog = ComicVineBrowseDialog([book])
     assert dialog.publisher_edit.text() == "DC Comics"
+
+
+def test_a_tpb_with_the_first_issues_cover_keeps_the_ranked_look_alike(tmp_path, net, monkeypatch):
+    singles = ComicVineVolume(volume_id="1", name="3 Guns", start_year="2013", issue_count=6, publisher="Boom",
+                              image_url="https://x/s.png")
+    collected = ComicVineVolume(volume_id="2", name="3 Guns", start_year="2014", issue_count=2, publisher="Boom",
+                                image_url="https://x/c.png")
+    monkeypatch.setattr(dlg_mod, "search_volumes", lambda key, series, fetch=None, max_results=100: [singles, collected])
+    monkeypatch.setitem(IMAGES, "https://x/s.png", RISING)  # both covers look like the file's
+    monkeypatch.setitem(IMAGES, "https://x/c.png", RISING)
+    monkeypatch.setitem(ISSUES, "1", [])
+    monkeypatch.setitem(ISSUES, "2", [])
+    # The single issues' cover scans a hair closer (99% against 97%) -- it must not win on that.
+    closeness = {"https://x/s.png": 0.99, "https://x/c.png": 0.97}
+    monkeypatch.setattr(ComicVineBrowseDialog, "_hash_for", lambda self, url: url)
+    monkeypatch.setattr(dlg_mod, "similarity", lambda local, url: closeness.get(url, 0.0) if local else 0.0)
+    book = _book(tmp_path, name="3 Guns TPB (Boom, 2014-10).cbz", series="", number="")
+    dialog = ComicVineBrowseDialog([book])
+    assert dialog.series_edit.text() == "3 Guns" and dialog.number_edit.text() == "1"
+    assert dialog.year_edit.text() == "2014" and dialog.publisher_edit.text() == "Boom"
+    assert dialog.volume_table.item(0, 0).data(0x0100).volume_id == "2"  # ranked first: started with the TPB
+    assert _selected_series(dialog).volume_id == "2"
+
+    # A single issue with the same two look-alikes takes the closer cover, as before.
+    dialog = ComicVineBrowseDialog([_book(tmp_path, name="3 Guns 001 (Boom, 2013-08).cbz", series="", number="")])
+    assert _selected_series(dialog).volume_id == "1"

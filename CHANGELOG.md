@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-02#01 -- Comic Vine browser: better TPB matching
+
+- **"TPB" is no longer searched for as part of the series name**, and a TPB is numbered by its volume, which is how
+  Comic Vine numbers collected editions: "Batman - Year One TPB" and "(TPB)" are #1, "TPB v02" is #2.
+- **A new download named "Saga v01 (2012) (Digital)" or "Invincible Vol 01 - ..." counts as a TPB**: a volume with no
+  issue number is a collected edition.
+- **For a TPB, of two series with the same name, the one that started nearer the TPB's year is ranked first.** Comic
+  Vine keeps the collection as its own series, with the same name as the single issues, started with the first TPB. A
+  series of another name still never wins on this.
+- **A TPB's cover no longer pulls the single issues' series ahead.** A TPB often has #1's cover, so both series look
+  alike; for a TPB the best-ranked look-alike is preselected, not the one whose scan is a point closer.
+- Names in the collection's own convention ("3 Guns TPB v02 (Boom, 2015-10).cbz") now give the year and publisher to
+  the lookups too (Comic Vine, GCD, Bedetheque and manga use the same guesser).
+
 ## 2026-12-01#02 -- Long series: only the file's issue while choosing
 
 - **Looking at a long series in the series list fetches only the issue with the file's number**, in one request.

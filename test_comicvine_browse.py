@@ -223,3 +223,15 @@ def test_a_wraparound_cover_is_hashed_by_its_front_half():
 def test_unreadable_or_missing_images_never_match():
     assert cover_hash(None) is None and cover_hash(b"not an image") is None
     assert similarity(None, 5) == 0.0 and not is_same_cover(None, None)
+
+
+def test_a_tpb_prefers_the_same_named_series_that_started_nearer_its_year():
+    singles = _volume(volume_id="1", name="3 Guns", start_year="2013", issue_count=6, publisher="Boom! Studios")
+    collected = _volume(volume_id="2", name="3 Guns", start_year="2014", issue_count=2, publisher="Boom! Studios")
+    for year in ("2014", "2015"):  # the first TPB, and the second a year later
+        ranked = cb.rank_volumes([singles, collected], "3 Guns", "2" if year == "2015" else "1", year,
+                                 publisher_hint="Boom", is_tpb=True)
+        assert ranked[0] is collected, year
+    # Never past name or publisher: a series of another name still loses.
+    other = _volume(volume_id="3", name="3 Guns Collection", start_year="2014", issue_count=2)
+    assert cb.rank_volumes([other, singles], "3 Guns", "1", "2014", is_tpb=True)[0] is singles

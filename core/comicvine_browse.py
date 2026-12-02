@@ -141,7 +141,7 @@ def _publisher_matches(wanted: str, actual: str) -> bool:
 
 def score_volume(
     volume: ComicVineVolume, series: str, number: str, year_hint: str, prior_volume_ids: frozenset = frozenset(),
-    publisher_hint: str = "",
+    publisher_hint: str = "", is_tpb: bool = False,
 ) -> float:
     """How well `volume` fits a file named `series` #`number` from `year_hint`.
     Higher is better; scores can be negative. Components, as in the plugin:
@@ -150,7 +150,14 @@ def score_volume(
     an issue count that can't contain the number (-100, else +100; very
     long series are always fine, and an unknown number is neutral);
     a series that started after the file's year (-500); and a small
-    preference for newer series as the tie-breaker."""
+    preference for newer series as the tie-breaker.
+
+    A TPB (`is_tpb`): Comic Vine keeps collected editions as a series of
+    their own, with the same name as the single issues and started later
+    (with the first TPB). So -0.2 for each year the series started before
+    the file's year, at most -0.9: less than one name word, so it only
+    chooses between same-named series -- the one that started nearer the
+    TPB wins ("Batman" 2016 still beats "Batman Beyond" 2020)."""
     score = 0.0
 
     remaining = _split_words(volume.name)
@@ -187,17 +194,20 @@ def score_volume(
             score -= 100
         elif start > year:
             score -= 500
+        elif is_tpb:
+            score -= min(0.2 * (year - start), 0.9)
     score -= (this_year - start) / 100.0 if start else 1.0
     return score
 
 
 def rank_volumes(
     volumes: list[ComicVineVolume], series: str, number: str, year_hint: str,
-    prior_volume_ids: frozenset = frozenset(), publisher_hint: str = "",
+    prior_volume_ids: frozenset = frozenset(), publisher_hint: str = "", is_tpb: bool = False,
 ) -> list[ComicVineVolume]:
     """Best fit first; ties keep Comic Vine's own order (stable sort)."""
     return sorted(
-        volumes, key=lambda v: score_volume(v, series, number, year_hint, prior_volume_ids, publisher_hint),
+        volumes,
+        key=lambda v: score_volume(v, series, number, year_hint, prior_volume_ids, publisher_hint, is_tpb),
         reverse=True,
     )
 

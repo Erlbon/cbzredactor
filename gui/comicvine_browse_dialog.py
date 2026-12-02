@@ -84,7 +84,7 @@ from core.comicvine_browse import (
 )
 from core.comicvine_lookup import ComicVineLookupError, _split_words, fetch_issue_details
 from core.cover_hash import MATCH_THRESHOLD, cover_hash, preview_and_hash, similarity
-from core.filename_guess import guess_series_and_number, guess_year
+from core.filename_guess import guess_is_tpb, guess_publisher, guess_series_and_number, guess_year
 from gui import app_settings
 from redactor_common.gui.owned_dialog import OwnedDialog
 
@@ -266,6 +266,7 @@ class ComicVineBrowseDialog(OwnedDialog):
         # Auto: the chosen series is used for each following file until one does not fit.
         self._auto = False
         self._auto_volume: Optional[ComicVineVolume] = None
+        self._is_tpb = False  # the file on screen is a collected edition (see _refresh_volume_scores)
         self._auto_note = ""  # why Auto stopped, shown with the file it stopped on
         self._applying = False  # inside _apply: an answer arriving now belongs to the file being left
         self._auto_timer = QTimer(self)
@@ -626,7 +627,8 @@ class ComicVineBrowseDialog(OwnedDialog):
         self.series_edit.setText(series)
         self.number_edit.setText(number)
         self.year_edit.setText(guess_year(book.path, book.metadata.year))
-        self.publisher_edit.setText((book.metadata.publisher or "").strip())
+        self.publisher_edit.setText(guess_publisher(book.path, book.metadata.publisher or ""))
+        self._is_tpb = guess_is_tpb(book.path, book.metadata.series, book.metadata.format)
 
         # The file's own first page: read, decoded and hashed on a worker thread (a huge scan or a slow disk
         # must not freeze the window). Until it arrives there is no hash and "Loading..." in the cover box.
@@ -787,7 +789,7 @@ class ComicVineBrowseDialog(OwnedDialog):
         volumes = rank_volumes(
             self._volume_cache.get(series.lower(), []), series, self.number_edit.text().strip(),
             self.year_edit.text().strip(), frozenset(self._prior_volume_ids),
-            publisher_hint=self.publisher_edit.text().strip(),
+            publisher_hint=self.publisher_edit.text().strip(), is_tpb=self._is_tpb,
         )
         if not volumes:
             self.info_label.setText(f'Comic Vine has no series matching "{series}". Change the name and search again.')
@@ -849,7 +851,9 @@ class ComicVineBrowseDialog(OwnedDialog):
 
     def _refresh_volume_scores(self) -> int:
         """Fills "Cover Match" for every series whose cover is here. Returns the row of the best
-        look-alike (MATCH_THRESHOLD or better), or -1."""
+        look-alike (MATCH_THRESHOLD or better), or -1. For a TPB, the best-RANKED look-alike: a TPB
+        often has #1's cover, so the single issues' series looks as alike as the collection's, and a
+        point or two of scan noise must not choose between them."""
         if self._local_hash is None:
             return -1
         best_row, best = -1, 0.0
@@ -863,8 +867,8 @@ class ComicVineBrowseDialog(OwnedDialog):
                 score = similarity(self._local_hash, self._hash_for(url))
                 if score:
                     self._set_score(cell, score)
-                if score >= MATCH_THRESHOLD and score > best:
-                    best_row, best = row, score
+                if score >= MATCH_THRESHOLD and (best_row < 0 if self._is_tpb else score > best):
+                    best_row, best = row, score  # rows are in ranked order: a TPB keeps the first look-alike
         return best_row
 
     def _selected_volume(self) -> Optional[ComicVineVolume]:
