@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-02#02 -- Comic Vine browser: Use Series Only
+
+- **New button "Use Series Only"**, for an issue newer than Comic Vine's. It copies the series' details to the file
+  (series, volume, publisher, credits, characters, teams, locations, story arc) from the series' newest issue before
+  the file's number. The file keeps its own number, date and title. That issue's summary and Comic Vine link are left
+  out too, since they describe that other issue. It works from the series list and from the issue list, and the
+  file's line then says "series only, from #N". A series with no issues on Comic Vine yet gives series, volume and
+  publisher.
+
 ## 2026-12-02#01 -- Comic Vine browser: better TPB matching
 
 - **"TPB" is no longer searched for as part of the series name**, and a TPB is numbered by its volume, which is how

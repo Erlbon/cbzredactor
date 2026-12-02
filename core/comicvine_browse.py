@@ -24,6 +24,7 @@ from __future__ import annotations
 import datetime
 import re
 from dataclasses import dataclass
+from typing import Optional
 from urllib.parse import quote, urlencode
 
 from core.comicvine_lookup import (
@@ -283,6 +284,25 @@ def fetch_issues_numbered(api_key: str, volume_id: str, number: str, fetch=None)
     data = fetch_json(url, fetch, error_cls=ComicVineLookupError, source_name="Comic Vine")
     _check_status(data)
     return sorted((_issue_from_result(result) for result in dict_items(data.get("results"))), key=issue_sort_key)
+
+
+def nearest_issue_before(issues: list[ComicVineIssue], number: str) -> Optional[ComicVineIssue]:
+    """The issue to copy a series' details from for a file Comic Vine does not have yet: the highest-
+    numbered issue below the file's number (the same team, most likely), else the newest numbered one,
+    else the last in the list. None for an empty list."""
+    numbered = sorted((i for i in issues if plain_number(i.number) is not None), key=lambda i: plain_number(i.number))
+    wanted = number_as_float(number)
+    if wanted is not None:
+        before = [i for i in numbered if plain_number(i.number) < wanted]
+        if before:
+            return before[-1]
+    if numbered:
+        return numbered[-1]
+    return issues[-1] if issues else None
+
+
+# What "Use Series Only" leaves out of the copied issue's details: what belongs to that one issue only.
+ISSUE_ONLY_FIELDS = frozenset({"number", "title", "year", "month", "day", "summary", "web"})
 
 
 def find_issue_by_number(issues: list[ComicVineIssue], number: str):

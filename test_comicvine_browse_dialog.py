@@ -567,3 +567,45 @@ def test_a_tpb_with_the_first_issues_cover_keeps_the_ranked_look_alike(tmp_path,
     # A single issue with the same two look-alikes takes the closer cover, as before.
     dialog = ComicVineBrowseDialog([_book(tmp_path, name="3 Guns 001 (Boom, 2013-08).cbz", series="", number="")])
     assert _selected_series(dialog).volume_id == "1"
+
+
+def test_use_series_only_copies_the_series_but_not_the_issues_own_fields(tmp_path, net, monkeypatch):
+    def issue_details(key, detail_url, fetch=None):
+        return ComicVineIssueDetails(volume_name="Batman", issue_number="5", name="Story 5", cover_date="2016-05-01",
+                                     summary="what happens in #5", writer="Tom King", characters="Batman",
+                                     web="https://x/issue/105/")
+
+    asked = []
+    monkeypatch.setattr(dlg_mod, "fetch_issue_details",
+                        lambda key, url, fetch=None: asked.append(url) or issue_details(key, url))
+    dialog = ComicVineBrowseDialog([_book(tmp_path, name="Batman 006 (2016).cbz", number="6")])
+    _select_volume(dialog, "1")  # has 1, 2, 3, 5: no #6 yet
+    assert not dialog.use_btn.isEnabled() and dialog.series_btn.isEnabled()
+    dialog.series_btn.click()
+    assert asked == ["https://x/issue/105/"]  # copied from #5, the newest before #6
+    fields = dialog.accepted_metadata()[0]
+    assert fields["series"] == "Batman" and fields["volume"] == "2016" and fields["publisher"] == "DC Comics"
+    assert fields["writer"] == "Tom King" and fields["characters"] == "Batman"
+    for issue_only in ("number", "title", "year", "month", "day", "summary", "web"):
+        assert issue_only not in fields, issue_only
+    assert dialog.result() == dialog.DialogCode.Accepted
+
+
+def test_use_series_only_from_the_issue_list_and_from_a_series_without_issues(tmp_path, net, monkeypatch):
+    dialog = ComicVineBrowseDialog([_book(tmp_path, name="Batman 006 (2016).cbz", number="6"),
+                                    _book(tmp_path, name="Batman 007 (2016).cbz", number="7")])
+    _select_volume(dialog, "1")
+    dialog.browse_btn.click()
+    assert dialog.series_btn.isEnabled()
+    dialog.series_btn.click()
+    assert dialog._index == 1  # on to the next file
+    assert dialog.stack.currentIndex() == STEP_ISSUES  # the same series again: straight to its issues
+    dialog.back_btn.click()  # to the series list
+    dialog.back_btn.click()  # back to the first file: it says what it uses
+    assert "Batman (series only, from #5)" in dialog.header.text()
+
+    monkeypatch.setitem(ISSUES, "2", [])
+    dialog = ComicVineBrowseDialog([_book(tmp_path, name="Batman 006 (2016).cbz", number="6")])
+    _select_volume(dialog, "2")
+    dialog.series_btn.click()
+    assert dialog.accepted_metadata()[0] == {"series": "Batman", "volume": "2011", "publisher": "DC Comics"}
