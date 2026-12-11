@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11#01 -- the erlbon logo in the About box
+
+- **The About box has a bottom row**: "made by erlbon" on the left and the erlbon logo in the right corner. Both open
+  https://erlbon.github.io. The logo is the new one, black on a light theme and white on a dark one.
+- The family's shared library moves to redactor_common 2026-12-11-01, which brings it.
+
 ## 2026-12-02#03 -- Comics made into EPUBs convert to CBZ
 
 - **A comic that someone has made into an EPUB now converts to a CBZ**, like a CBR (Open, Convert to CBZ and Redact all
