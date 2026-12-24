@@ -180,7 +180,7 @@ def read_epub_comic(path: str) -> EpubComic:
         if picture_pages < COMIC_SHARE * len(documents) or not pages:
             raise NotAComicEpub(
                 f"It reads as a book, not a comic: only {picture_pages} of its {len(documents)} pages are "
-                "pictures. Books belong in Epub Redactor."
+                "pictures. Use EPUB Redactor for books."
             )
         if cover is None and meta_cover_id in manifest:
             candidate = manifest[meta_cover_id][0]

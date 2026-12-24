@@ -1408,7 +1408,7 @@ class MainWindow(QMainWindow):
         if book.needs_conversion:
             ext_item.setToolTip(
                 "Listed read-only: this app only edits real CBZ (ZIP) files. "
-                "Use Convert to CBZ (right-click, or the Import menu)."
+                "Use Convert to CBZ (right-click, or the Repair menu)."
             )
         self.table.setItem(row, self._col_index["ext"], ext_item)
         pages_text = "" if book.needs_conversion and not book.page_names else str(book.actual_page_count)
@@ -3534,7 +3534,8 @@ class MainWindow(QMainWindow):
         reply = QMessageBox.question(
             self, "Redact all files?",
             f"Nothing is selected. Redact all {len(self.books)} loaded file(s)?\n\n"
-            "Each file is fixed and saved in place; the original goes to the Recycle Bin.",
+            "Each file is changed and saved in place, and the original goes to the Recycle Bin. "
+            "Undo cannot reverse this.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
         )
         return list(self.books) if reply == QMessageBox.StandardButton.Yes else []
@@ -3575,8 +3576,9 @@ class MainWindow(QMainWindow):
         if report is not None:
             RedactResultsDialog(
                 report, self,
-                header="Redact can't be undone with Undo. Each original was sent to the Recycle Bin: restore "
-                       "it from there to go back. Renames and moves are also listed under File > Undo Last Rename.",
+                header="Undo cannot reverse Redact. To go back, restore the original from the Recycle Bin. If the "
+                       "Recycle Bin did not take an original, the report says where it is. File > Undo Last Rename "
+                       "reverses new names and folders.",
             ).exec()
 
     def _after_redact(self, targets: list[CbzBook], selected: list[CbzBook]) -> None:
@@ -3720,8 +3722,9 @@ class MainWindow(QMainWindow):
             self, "Scan Collection Folder",
             "Fingerprinting decodes each comic's first page, so a first scan takes longer. The Collection "
             "Report uses it to confirm duplicates by their covers and to find copies of one issue filed "
-            "under different names.\n\nStoring it in the CBZ changes each file (only the end of the archive; "
-            "no file is added) so the fingerprint stays with the comic if it is moved or renamed.",
+            "under different names.\n\nStoring it in the CBZ changes each file: it writes a comment at the end of "
+            "the archive, makes no copy and cannot be undone. The fingerprint then stays with the comic if you "
+            "move or rename it.",
             labels, 1 if had_covers else 0, False,
         )
         return choices[choice] if ok else None
@@ -3756,7 +3759,7 @@ class MainWindow(QMainWindow):
         if not os.path.exists(zip_path):
             QMessageBox.information(
                 self, "Collection Report",
-                "No collection scan yet. Use Collection > Scan Collection Folder... first -- or copy a "
+                "No collection scan yet. Use Tools > Collection > Scan Collection Folder... first -- or copy a "
                 f"{scan.SCAN_FILE_NAME} made on another computer to:\n{os.path.dirname(zip_path)}",
             )
             return

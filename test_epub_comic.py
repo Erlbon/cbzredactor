@@ -81,7 +81,7 @@ def test_an_ordinary_book_is_refused_and_nothing_is_written(tmp_path):
     path = _novel(tmp_path)
     with pytest.raises(NotAComicEpub, match="book, not a comic"):
         read_epub_comic(path)
-    with pytest.raises(ForeignArchiveConversionError, match="Epub Redactor"):
+    with pytest.raises(ForeignArchiveConversionError, match="EPUB Redactor"):
         convert_to_cbz(path)
     assert not (tmp_path / "Novel.cbz").exists()
 

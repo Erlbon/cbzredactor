@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-24#01 -- plain-English guide and clearer warnings
+
+- **README.md is now a guide for users**, in plain English, with a warning before each task that changes files. The text
+  for developers is in docs/DEVELOPING.md. The About text is new too.
+- **Clearer messages in the program:** Redact, Resize Images and the collection scan now say what happens to the
+  original files, and if there is a way back.
+- **Corrected:** the note on a file that needs conversion now names the Repair menu. The lookup step and the Collection
+  Report now name the Tools menu. The help of `convert` now says that it also converts EPUB comics.
+- Nothing else in the program is different.
+
 ## 2026-12-11#01 -- the erlbon logo in the About box
 
 - **The About box has a bottom row**: "made by erlbon" on the left and the erlbon logo in the right corner. Both open

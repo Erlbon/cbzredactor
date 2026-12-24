@@ -186,8 +186,7 @@ class ResizeImagesDialog(OwnedDialog):
             "Shrinks oversized page images down to a target maximum width. "
             "A page detected as a double-page spread (wider than it is tall) "
             "gets DOUBLE that width, so each half keeps the same effective "
-            "resolution a single page would -- it won't be crushed down to "
-            "half the detail."
+            "resolution as a single page."
         )
         intro.setWordWrap(True)
         outer.addWidget(intro)
@@ -258,8 +257,8 @@ class ResizeImagesDialog(OwnedDialog):
         self.recycle_check.setChecked(default_recycle_original)
         self.recycle_check.setToolTip(
             "The resized file replaces the original only after it was written and checked, and the "
-            "original goes to the Recycle Bin, never deleted for good. Untick to overwrite it directly "
-            "(faster for huge files, but the original pixels are gone)."
+            "original goes to the Recycle Bin. Untick to replace the original without a copy: this is "
+            "faster for very large files, but you cannot get the original pages back."
         )
         recycle_row = QHBoxLayout()
         recycle_row.addSpacing(22)
@@ -270,9 +269,9 @@ class ResizeImagesDialog(OwnedDialog):
         outer.addWidget(mode_box)
 
         self.warning_label = QLabel(
-            "This re-encodes page images and cannot be undone (unlike a "
-            "metadata edit, there's no in-memory original to restore once "
-            "pixels are actually rewritten to disk)."
+            "In place, the smaller pages replace the original pages, and Undo cannot "
+            "reverse it. The way back is the original in the Recycle Bin. If you untick "
+            "that box, you cannot get the original pages back."
         )
         self.warning_label.setWordWrap(True)
         self.warning_label.setStyleSheet("color: #b45309; font-size: 11px;")
