@@ -8,7 +8,8 @@
   original files, and if there is a way back.
 - **Corrected:** the note on a file that needs conversion now names the Repair menu. The lookup step and the Collection
   Report now name the Tools menu. The help of `convert` now says that it also converts EPUB comics.
-- Nothing else in the program is different.
+- **Rename / Export / Move never replaces a file.** Before, an export could replace a file that appeared in the folder after
+  the preview. On Linux, a rename could do the same. Now the program leaves that file alone and tells you.
 
 ## 2026-12-11#01 -- the erlbon logo in the About box
 

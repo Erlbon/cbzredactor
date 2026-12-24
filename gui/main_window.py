@@ -17,7 +17,6 @@ from __future__ import annotations
 import copy
 import os
 import zipfile
-import shutil
 import threading
 import time
 
@@ -80,7 +79,7 @@ from redactor_common.core import labels
 from redactor_common.gui.menu_builder import MenuAction, Separator, Submenu
 from redactor_common.gui.overwrite_review_dialog import resolve_overwrite_conflicts
 from redactor_common.gui.parse_filename_dialog import ParseFilenameDialog
-from redactor_common.core.move_plan import PlannedMove
+from redactor_common.core.move_plan import PlannedMove, execute_move
 from redactor_common.gui.move_runner import run_planned_moves
 from redactor_common.gui.folder_options import (
     add_include_subfolders_checkbox, attach_include_subfolders, include_subfolders_slot,
@@ -2541,12 +2540,13 @@ class MainWindow(QMainWindow):
         def _step(planned, _index: int) -> None:
             book, old_path, new_path = planned
             try:
-                if export_mode:
-                    shutil.copy2(old_path, new_path)
-                else:
-                    os.rename(old_path, new_path)
+                # execute_move never overwrites: a file may have appeared under this name after the preview
+                execute_move(old_path, new_path, copy=export_mode)
+                if not export_mode:
                     book.path = new_path
                     renamed.append((old_path, new_path))
+            except FileExistsError:
+                errors.append(f"{os.path.basename(old_path)}: {os.path.basename(new_path)} already exists. Nothing was replaced.")
             except OSError as exc:
                 errors.append(f"{os.path.basename(old_path)}: {exc}")
 
