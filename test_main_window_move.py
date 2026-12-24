@@ -205,3 +205,26 @@ def test_move_to_folder_is_on_the_right_click_menu_only_with_a_selection(window,
     assert action in window._context_menu_items(window.books)
     window._selected_rows = []
     assert action not in window._context_menu_items(window.books)
+
+
+@pytest.mark.parametrize("export", [True, False])
+def test_rename_and_export_never_replace_a_file_that_appeared_after_the_preview(window, tmp_path, monkeypatch, export):
+    a = _cbz(tmp_path / "a.cbz", "Saga", "1")
+    window._load_paths([a])
+    taken = tmp_path / "taken.cbz"
+    taken.write_bytes(b"someone else's file")
+
+    class FakeDialog:
+        class pattern_edit:
+            text = staticmethod(lambda: "x")
+
+        is_move_mode = staticmethod(lambda: False)
+        is_export_mode = staticmethod(lambda: export)
+        planned_renames = staticmethod(lambda: [(window.books[0], a, str(taken))])
+
+    said = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args, **k: said.append(str(args[2])))
+    window._run_rename_plan(FakeDialog, list(window.books))
+    assert taken.read_bytes() == b"someone else's file"
+    assert os.path.exists(a) and window.books[0].path == a
+    assert any("already exists" in text for text in said)

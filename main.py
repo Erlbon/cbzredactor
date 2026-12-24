@@ -2,7 +2,7 @@
 The ƆBZ Redactor - entry point.
 
 Run with:  python main.py
-Build a standalone .exe with:  build_exe.bat  (see README.md)
+Build a standalone .exe with:  build_exe.bat  (see docs/DEVELOPING.md)
 
 Startup (crash logging + "Unexpected Error" dialog, taskbar icon ID,
 theme, message-box width) is redactor_common.gui.app_bootstrap.run_app(),

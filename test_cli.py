@@ -442,7 +442,7 @@ def test_output_writes_the_result_to_a_file_for_scripts(library, capsys, tmp_pat
 def _readme_cli_section() -> str:
     text = open(os.path.join(os.path.dirname(__file__), "README.md"), encoding="utf-8").read()
     start = text.index("## Command line")
-    return text[start: text.index("## Running from source")]
+    return text[start: text.index("\n## ", start)]
 
 
 def _readme_subsections(section: str) -> dict[str, str]:

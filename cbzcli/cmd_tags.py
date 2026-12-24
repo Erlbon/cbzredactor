@@ -63,7 +63,8 @@ def run_info(args: argparse.Namespace, out: Output) -> int:
 def add_set_parser(sub) -> None:
     parser = sub.add_parser(
         "set", help="change ComicInfo fields",
-        description="Set or clear ComicInfo fields and save each comic in place (a CBR/CB7/CBT must be converted first).",
+        description="Set or clear ComicInfo fields and save each comic in place (a CBR/CB7/CBT/EPUB must be converted first). "
+                    "The old values are replaced and no copy of the file is made: use --dry-run first.",
     )
     add_path_arguments(parser)
     parser.add_argument("-s", "--set", dest="assignments", action="append", default=[], metavar="FIELD=VALUE",

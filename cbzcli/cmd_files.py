@@ -61,9 +61,10 @@ def _skip_reason(book: CbzBook) -> str:
 
 def add_convert_parser(sub) -> None:
     parser = sub.add_parser(
-        "convert", help="convert CBR/CB7/CBT to CBZ",
-        description="Convert CBR, CB7 and CBT files (and .cbz files that are really another format) to real .cbz "
-                    "files beside them. Never overwrites: a .cbz that already exists is left as it is.",
+        "convert", help="convert CBR/CB7/CBT/EPUB comics to CBZ",
+        description="Convert CBR, CB7, CBT and EPUB comics (and .cbz files that are really another format) to real "
+                    ".cbz files beside them. The original stays, unless you use --trash-original. Never "
+                    "overwrites: a .cbz that already exists is left as it is.",
     )
     add_path_arguments(parser)
     parser.add_argument("--resize", action="store_true",

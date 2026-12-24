@@ -115,7 +115,8 @@ def preference_sections() -> list[PrefSection]:
                 KEY_RESIZE_RECYCLE_ORIGINAL, "Send the original to the Recycle Bin when replacing in place",
                 "bool", True,
                 help="The resized file replaces the original only after it was written and checked; "
-                     "the original goes to the Recycle Bin, never deleted for good.",
+                     "the original goes to the Recycle Bin. Off: the original is replaced without a copy, "
+                     "and you cannot get the original pages back.",
             ),
             PrefSpec(
                 KEY_RESIZE_OVERSIZED_ONLY, "Only files marked Oversized", "bool", False,

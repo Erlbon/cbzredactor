@@ -4,8 +4,8 @@ core/foreign_archive_convert.py
 Read-only support for comic archive formats other than CBZ (a plain
 ZIP): CBR (RAR), CBT (tar), CB7 (7-Zip). None of these is ever written
 back to in its own format -- each is converted to a real .cbz once, up
-front, and every edit from then on happens on that CBZ. See README
-"Foreign archive formats" for the full rationale (RAR5/7z compression
+front, and every edit from then on happens on that CBZ. See
+docs/DEVELOPING.md "Conversion" for the full rationale (RAR5/7z compression
 is proprietary/can't be safely round-tripped the way ZIP can; tar
 *could* technically be rewritten, but comic readers and ComicInfo.xml
 tooling all expect a ZIP-based container regardless, so there's no
@@ -652,10 +652,9 @@ def _extract_cbr(path: str, dest_dir: str, report: Optional["_Progress"] = None)
             rf.extractall(dest_dir)
     except rarfile.RarCannotExec as exc:
         raise ForeignArchiveConversionError(
-            "No RAR-reading tool (unrar, unar, or bsdtar) was found on "
-            "PATH. Install one -- e.g. WinRAR or 7-Zip's unrar.exe -- "
-            "and try again. See the project README's 'Foreign archive "
-            "formats' section."
+            "The program needs another program to read CBR (RAR) files: unrar, unar, "
+            "bsdtar or 7z. None was found on PATH. Install WinRAR or 7-Zip, add its "
+            "folder to PATH, and try again. The original file was not changed."
         ) from exc
     except ForeignArchiveConversionError:
         raise

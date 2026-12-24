@@ -733,7 +733,7 @@ class LookupStep(Step):
     description = (
         "Looks the comic up by Series + Number (+ year) from ComicInfo or the filename and fills fields that "
         "are EMPTY. Sources, in order: your local GCD database and ComicRack library (when set up under "
-        "Settings), then Comic Vine (only when an API key is saved). Confidence comes from the match: exact "
+        "Tools), then Comic Vine (only when an API key is saved). Confidence comes from the match: exact "
         f"series + number + year {EXACT_CONFIDENCE:.0%}, exact series + number {SERIES_NUMBER_CONFIDENCE:.0%}, "
         "anything looser lower (Needs review under the default threshold). Offline, or with no database and "
         "no key, the step does nothing and says so in the report."
