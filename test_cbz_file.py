@@ -115,9 +115,9 @@ def test_save_explains_a_path_too_long_error_clearly(tmp_path, monkeypatch):
     with pytest.raises(CbzError) as excinfo:
         book.save()
 
-    assert "260-character limit" in str(excinfo.value)
-    assert "260-character limit" in book.save_error
-    assert "shorten the folder path" in book.save_error
+    assert "260 characters" in str(excinfo.value)
+    assert "260 characters" in book.save_error
+    assert "shorter path" in book.save_error
 
 
 def test_save_as_leaves_original_untouched(tmp_path):
